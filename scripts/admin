@@ -146,48 +146,70 @@ def get_or_create_person(orcid: str) -> dict | None:
     return person
 
 
+def permission_sort_key(perm: dict) -> tuple[str, str, str]:
+    return (perm["permission"], perm["siteId"] or "", perm["modelId"] or "")
+
+
+def log_permission_sort_key(
+    perm: dict, instrument_names: dict[str, str]
+) -> tuple[str, str, str]:
+    uuid = perm["instrumentInfoUuid"] or ""
+    name = instrument_names.get(uuid, "") if uuid else ""
+    return (perm["permission"], name, uuid)
+
+
+def print_user_header(user: dict) -> None:
+    person = user.get("person")
+    if user.get("username"):
+        print("Username: " + user["username"])
+    if person is not None:
+        if person["orcid"] is not None:
+            print("ORCID: " + person["orcid"])
+        print(f"Name: {person['firstName']} {person['lastName']}")
+    if not user.get("username") and person is None:
+        print(f"User ID: {user['id']}")
+
+
+def format_permission(perm: dict) -> str:
+    site = f"site: {perm['siteId']}" if perm["siteId"] else "all sites"
+    model = f"model: {perm['modelId']}" if perm["modelId"] else "all models"
+    if perm["permission"] == "canUpload":
+        scope = f"({site})"
+    elif perm["permission"] == "canUploadModel":
+        scope = f"({site}, {model})"
+    else:
+        scope = ""
+    return f"- {perm['permission']} {scope}".rstrip()
+
+
+def format_log_permission(perm: dict, instrument_names: dict[str, str]) -> str:
+    uuid = perm["instrumentInfoUuid"]
+    if not uuid:
+        scope = "(all instruments)"
+    else:
+        name = instrument_names.get(uuid, "")
+        label = f"instrument: {uuid} \u2013 {name}" if name else f"instrument: {uuid}"
+        scope = f"({label})"
+    return f"- {perm['permission']} {scope}"
+
+
 def print_user(user: dict, instrument_names: dict[str, str] | None = None) -> None:
-    if user["username"]:
-        print("Username: " + user["username"], end="")
-    elif user["person"] is not None and user["person"]["orcid"] is not None:
-        print("ORCID: " + user["person"]["orcid"], end="")
-    else:
-        print("User ID: " + str(user["id"]), end="")
-    if user["person"] is not None:
-        print(f" ({user['person']['firstName']} {user['person']['lastName']})")
-    else:
-        print()
+    print_user_header(user)
     permissions = user.get("permissions", [])
     log_perms = user.get("instrumentLogPermissions", [])
-
     if not permissions and not log_perms:
         print("No permissions")
         return
-
     print("Permissions:")
-    for perm in permissions:
-        site = "site: " + perm["siteId"] if perm["siteId"] else "all sites"
-        model = "model: " + perm["modelId"] if perm["modelId"] else "all models"
-        if perm["permission"] == "canUpload":
-            scope = f"({site})"
-        elif perm["permission"] == "canUploadModel":
-            scope = f"({site}, {model})"
-        else:
-            scope = ""
-        print(f"- {perm['permission']} {scope}".rstrip())
-    if instrument_names is None:
-        instrument_names = get_instrument_names()
-    for perm in log_perms:
-        uuid = perm["instrumentInfoUuid"]
-        if uuid:
-            name = instrument_names.get(uuid, "")
-            label = (
-                f"instrument: {uuid} \u2013 {name}" if name else f"instrument: {uuid}"
-            )
-            scope = f"({label})"
-        else:
-            scope = "(all instruments)"
-        print(f"- {perm['permission']} {scope}")
+    for perm in sorted(permissions, key=permission_sort_key):
+        print(format_permission(perm))
+    if log_perms:
+        if instrument_names is None:
+            instrument_names = get_instrument_names()
+        for perm in sorted(
+            log_perms, key=lambda p: log_permission_sort_key(p, instrument_names)
+        ):
+            print(format_log_permission(perm, instrument_names))
 
 
 def list_users(args: argparse.Namespace) -> None:
