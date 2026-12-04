@@ -454,6 +454,31 @@ async function createServer(): Promise<void> {
     authorizator.verifyPermission(PermissionType.canManageContacts),
     instrRoutes.deleteContact,
   );
+  app.get("/api/instrument-pids/:uuid/locations", middleware.validateUuidParam, instrRoutes.listLocations);
+  app.get("/api/instrument-pids/:uuid/locations/:id", middleware.validateUuidParam, instrRoutes.getLocation);
+  app.post(
+    "/api/instrument-pids/:uuid/locations",
+    middleware.validateUuidParam,
+    passport.authenticate(["cookie", "basic"], { session: false }),
+    authorizator.verifyPermission(PermissionType.canManageInstrumentLocations),
+    express.json(),
+    instrRoutes.postLocation,
+  );
+  app.put(
+    "/api/instrument-pids/:uuid/locations/:id",
+    middleware.validateUuidParam,
+    passport.authenticate(["cookie", "basic"], { session: false }),
+    authorizator.verifyPermission(PermissionType.canManageInstrumentLocations),
+    express.json(),
+    instrRoutes.putLocation,
+  );
+  app.delete(
+    "/api/instrument-pids/:uuid/locations/:id",
+    middleware.validateUuidParam,
+    passport.authenticate(["cookie", "basic"], { session: false }),
+    authorizator.verifyPermission(PermissionType.canManageInstrumentLocations),
+    instrRoutes.deleteLocation,
+  );
   app.get("/api/nominal-instrument", instrRoutes.nominalInstrument);
   app.get("/api/sites/:siteId/nominal-instruments", instrRoutes.listNominalInstruments);
   app.post(
