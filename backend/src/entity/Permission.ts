@@ -18,6 +18,7 @@ export enum PermissionType {
   canManageNews = "canManageNews",
   canManageNominalInstruments = "canManageNominalInstruments",
   canManageSiteDescriptions = "canManageSiteDescriptions",
+  canManageInstrumentLocations = "canManageInstrumentLocations",
 }
 
 @Entity()

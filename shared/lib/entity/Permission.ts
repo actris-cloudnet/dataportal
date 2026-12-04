@@ -12,7 +12,8 @@ export type PermissionType =
   | "canManageContacts"
   | "canManageNews"
   | "canManageNominalInstruments"
-  | "canManageSiteDescriptions";
+  | "canManageSiteDescriptions"
+  | "canManageInstrumentLocations";
 
 export interface Permission {
   id: number;

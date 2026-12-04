@@ -55,5 +55,9 @@
   {
     "id": 14,
     "permission": "canManageSiteDescriptions"
+  },
+  {
+    "id": 15,
+    "permission": "canManageInstrumentLocations"
   }
 ]

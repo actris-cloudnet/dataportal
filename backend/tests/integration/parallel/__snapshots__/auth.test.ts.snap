@@ -62,6 +62,10 @@ exports[`GET /auth/login returns admin permissions 1`] = `
       "id": 14,
       "permission": "canManageSiteDescriptions",
     },
+    {
+      "id": 15,
+      "permission": "canManageInstrumentLocations",
+    },
   ],
   "person": null,
   "personId": null,
@@ -131,6 +135,10 @@ exports[`GET /auth/me returns current user with cookie from login 1`] = `
       "id": 14,
       "permission": "canManageSiteDescriptions",
     },
+    {
+      "id": 15,
+      "permission": "canManageInstrumentLocations",
+    },
   ],
   "person": null,
   "personId": null,
@@ -199,6 +207,10 @@ exports[`GET /auth/me returns current user with new cookie 1`] = `
     {
       "id": 14,
       "permission": "canManageSiteDescriptions",
+    },
+    {
+      "id": 15,
+      "permission": "canManageInstrumentLocations",
     },
   ],
   "person": null,

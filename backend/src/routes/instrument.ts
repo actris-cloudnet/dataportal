@@ -2,6 +2,7 @@ import { RequestHandler } from "express";
 import { DataSource, Repository } from "typeorm";
 import { Instrument, InstrumentInfo, NominalInstrument } from "../entity/Instrument";
 import { InstrumentContact } from "../entity/InstrumentContact";
+import { InstrumentLocation } from "../entity/InstrumentLocation";
 import { Person } from "../entity/Person";
 import { InstrumentUpload } from "../entity/Upload";
 import { Site } from "../entity/Site";
@@ -25,6 +26,156 @@ const toNominalInstrumentResponse = (row: Omit<NominalInstrument, "site" | "prod
   nominalInstrument: row.instrumentInfo,
 });
 
+const TIME_FORMAT = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
+
+interface LocationFields {
+  siteId: string | null;
+  siteName: string | null;
+  description: string | null;
+  startDate: string | null;
+  startTime: string | null;
+  stopDate: string | null;
+  stopTime: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  altitude: number | null;
+}
+
+const toLocationResponse = (location: InstrumentLocation) => ({
+  id: location.id,
+  site: location.site ?? null,
+  siteName: location.siteName,
+  description: location.description,
+  startDate: location.startDate,
+  startTime: location.startTime,
+  stopDate: location.stopDate,
+  stopTime: location.stopTime,
+  latitude: location.latitude,
+  longitude: location.longitude,
+  altitude: location.altitude,
+});
+
+const textField = (value: unknown): string | null => {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string") {
+    throw { status: 400, errors: ["Location text fields must be strings or null"] };
+  }
+  return value.trim() || null;
+};
+
+const normalizeDescription = (value: string | null): string | null => (value && value.trim() !== "" ? value : null);
+
+function locationFieldsFromBody(body: Record<string, any>): LocationFields {
+  return {
+    siteId: textField(body.siteId),
+    siteName: textField(body.siteName),
+    description: body.description === undefined ? null : body.description,
+    startDate: textField(body.startDate),
+    startTime: textField(body.startTime),
+    stopDate: textField(body.stopDate),
+    stopTime: textField(body.stopTime),
+    latitude: body.latitude === undefined ? null : body.latitude,
+    longitude: body.longitude === undefined ? null : body.longitude,
+    altitude: body.altitude === undefined ? null : body.altitude,
+  };
+}
+
+function locationFieldsFromEntity(location: InstrumentLocation): LocationFields {
+  return {
+    siteId: location.site?.id ?? null,
+    siteName: location.siteName,
+    description: location.description,
+    startDate: location.startDate,
+    startTime: location.startTime,
+    stopDate: location.stopDate,
+    stopTime: location.stopTime,
+    latitude: location.latitude,
+    longitude: location.longitude,
+    altitude: location.altitude,
+  };
+}
+
+function mergeLocationFields(existing: LocationFields, body: Record<string, any>): LocationFields {
+  const merged: Record<string, any> = { ...existing };
+  for (const key of Object.keys(existing)) {
+    if (body[key] !== undefined) merged[key] = body[key];
+  }
+  merged.siteId = textField(merged.siteId);
+  merged.siteName = textField(merged.siteName);
+  merged.startDate = textField(merged.startDate);
+  merged.startTime = textField(merged.startTime);
+  merged.stopDate = textField(merged.stopDate);
+  merged.stopTime = textField(merged.stopTime);
+  return merged as LocationFields;
+}
+
+function validateLocationFields(fields: LocationFields): string[] {
+  const errors: string[] = [];
+  if (fields.siteId && fields.siteName) {
+    errors.push("siteId and siteName cannot both be defined");
+  } else if (!fields.siteId && !fields.siteName) {
+    errors.push("either siteId or siteName must be defined");
+  }
+  if (!fields.startDate) {
+    errors.push("startDate is required");
+  } else if (!isValidDate(fields.startDate)) {
+    errors.push("startDate must be a valid date (YYYY-MM-DD)");
+  }
+  if (fields.stopDate && !isValidDate(fields.stopDate)) {
+    errors.push("stopDate must be a valid date (YYYY-MM-DD)");
+  }
+  if (
+    fields.startDate &&
+    fields.stopDate &&
+    isValidDate(fields.startDate) &&
+    isValidDate(fields.stopDate) &&
+    fields.stopDate < fields.startDate
+  ) {
+    errors.push("stopDate must not be before startDate");
+  }
+  if (fields.startTime) {
+    if (!TIME_FORMAT.test(fields.startTime)) errors.push("startTime must be in HH:MM or HH:MM:SS format");
+    if (!fields.startDate) errors.push("startDate must be defined when startTime is defined");
+  }
+  if (fields.stopTime) {
+    if (!TIME_FORMAT.test(fields.stopTime)) errors.push("stopTime must be in HH:MM or HH:MM:SS format");
+    if (!fields.stopDate) errors.push("stopDate must be defined when stopTime is defined");
+  }
+  if (
+    fields.startDate === fields.stopDate &&
+    fields.startTime &&
+    fields.stopTime &&
+    TIME_FORMAT.test(fields.startTime) &&
+    TIME_FORMAT.test(fields.stopTime) &&
+    fields.stopTime.padEnd(8, ":00") < fields.startTime.padEnd(8, ":00")
+  ) {
+    errors.push("stopTime must not be before startTime on the same date");
+  }
+  if (fields.description !== null && typeof fields.description !== "string") {
+    errors.push("description must be a string or null");
+  }
+  for (const key of ["latitude", "longitude", "altitude"] as const) {
+    const value: unknown = fields[key];
+    if (value !== null && (typeof value !== "number" || !Number.isFinite(value))) {
+      errors.push(`${key} must be a number`);
+    } else if (typeof value === "number" && key === "latitude" && (value < -90 || value > 90)) {
+      errors.push("latitude must be between -90 and 90");
+    } else if (typeof value === "number" && key === "longitude" && (value < -180 || value > 180)) {
+      errors.push("longitude must be between -180 and 180");
+    }
+  }
+  if (fields.altitude !== null && typeof fields.altitude === "number" && !Number.isInteger(fields.altitude)) {
+    errors.push("altitude must be an integer");
+  }
+  return errors;
+}
+
+const parseLocationId = (param: string): number | null => {
+  if (!/^\d+$/.test(param)) return null;
+  const id = parseInt(param, 10);
+  return Number.isSafeInteger(id) ? id : null;
+};
+
 export class InstrumentRoutes {
   constructor(dataSource: DataSource) {
     this.dataSource = dataSource;
@@ -37,6 +188,7 @@ export class InstrumentRoutes {
     this.siteRepo = dataSource.getRepository(Site);
     this.productRepo = dataSource.getRepository(Product);
     this.latestUploadRepo = dataSource.getRepository(InstrumentLatestUpload);
+    this.locationRepo = dataSource.getRepository(InstrumentLocation);
   }
 
   readonly dataSource: DataSource;
@@ -49,6 +201,7 @@ export class InstrumentRoutes {
   readonly siteRepo: Repository<Site>;
   readonly productRepo: Repository<Product>;
   readonly latestUploadRepo: Repository<InstrumentLatestUpload>;
+  readonly locationRepo: Repository<InstrumentLocation>;
 
   instruments: RequestHandler = async (req, res) => {
     const instruments = await this.instrumentRepo.find({ order: { type: "ASC", id: "ASC" } });
@@ -449,4 +602,159 @@ export class InstrumentRoutes {
     }
     res.sendStatus(204);
   };
+
+  listLocations: RequestHandler = async (req, res, next) => {
+    const instrumentInfo = await this.instrumentInfoRepo.findOneBy({ uuid: req.params.uuid as string });
+    if (!instrumentInfo) {
+      return next({ status: 404, errors: ["No instrument PID match this id"] });
+    }
+    const date = req.query.date as string | undefined;
+    if (date !== undefined && !isValidDate(date)) {
+      return next({ status: 400, errors: ["date is invalid"] });
+    }
+    const siteParam = req.query.site;
+    if (siteParam !== undefined && (typeof siteParam !== "string" || siteParam === "")) {
+      return next({ status: 400, errors: ["site must be a single site id"] });
+    }
+    const site = siteParam as string | undefined;
+    if (site && !(await this.siteRepo.existsBy({ id: site }))) {
+      return next({ status: 400, errors: [`Invalid site: ${site}`] });
+    }
+    const qb = this.locationRepo
+      .createQueryBuilder("location")
+      .leftJoinAndSelect("location.site", "site")
+      .where('location."instrumentInfoUuid" = :uuid', { uuid: instrumentInfo.uuid })
+      .orderBy("location.startDate", "DESC")
+      .addOrderBy("location.id", "DESC");
+    if (date !== undefined) {
+      qb.andWhere("location.startDate <= :date", { date }).andWhere(
+        "(location.stopDate IS NULL OR location.stopDate >= :date)",
+        { date },
+      );
+    }
+    if (site) {
+      qb.andWhere('location."siteId" = :site', { site });
+    }
+    const locations = await qb.getMany();
+    res.send(locations.map(toLocationResponse));
+  };
+
+  getLocation: RequestHandler = async (req, res, next) => {
+    const instrumentInfo = await this.instrumentInfoRepo.findOneBy({ uuid: req.params.uuid as string });
+    if (!instrumentInfo) {
+      return next({ status: 404, errors: ["No instrument PID match this id"] });
+    }
+    const id = parseLocationId(req.params.id as string);
+    if (id === null) {
+      return next({ status: 400, errors: ["Invalid location id"] });
+    }
+    const location = await this.findLocation(id, instrumentInfo.uuid);
+    if (!location) {
+      return next({ status: 404, errors: ["Location not found"] });
+    }
+    res.send(toLocationResponse(location));
+  };
+
+  postLocation: RequestHandler = async (req, res, next) => {
+    const instrumentInfo = await this.instrumentInfoRepo.findOneBy({ uuid: req.params.uuid as string });
+    if (!instrumentInfo) {
+      return next({ status: 404, errors: ["No instrument PID match this id"] });
+    }
+    const fields = locationFieldsFromBody(req.body ?? {});
+    const errors = validateLocationFields(fields);
+    if (errors.length > 0) {
+      return next({ status: 400, errors });
+    }
+    const site = await this.resolveLocationSite(fields.siteId);
+    if (fields.siteId && !site) {
+      return next({ status: 400, errors: ["Site not found"] });
+    }
+    const saved = await this.locationRepo.save(
+      this.locationRepo.create({
+        instrumentInfo,
+        site,
+        siteName: fields.siteName,
+        description: normalizeDescription(fields.description),
+        startDate: fields.startDate!,
+        startTime: fields.startTime,
+        stopDate: fields.stopDate,
+        stopTime: fields.stopTime,
+        latitude: fields.latitude,
+        longitude: fields.longitude,
+        altitude: fields.altitude,
+      }),
+    );
+    res.status(201).send(toLocationResponse((await this.findLocation(saved.id, instrumentInfo.uuid))!));
+  };
+
+  putLocation: RequestHandler = async (req, res, next) => {
+    const instrumentInfo = await this.instrumentInfoRepo.findOneBy({ uuid: req.params.uuid as string });
+    if (!instrumentInfo) {
+      return next({ status: 404, errors: ["No instrument PID match this id"] });
+    }
+    const id = parseLocationId(req.params.id as string);
+    if (id === null) {
+      return next({ status: 400, errors: ["Invalid location id"] });
+    }
+    const location = await this.findLocation(id, instrumentInfo.uuid);
+    if (!location) {
+      return next({ status: 404, errors: ["Location not found"] });
+    }
+    const fields = mergeLocationFields(locationFieldsFromEntity(location), req.body ?? {});
+    const errors = validateLocationFields(fields);
+    if (errors.length > 0) {
+      return next({ status: 400, errors });
+    }
+    const site = await this.resolveLocationSite(fields.siteId);
+    if (fields.siteId && !site) {
+      return next({ status: 400, errors: ["Site not found"] });
+    }
+    location.site = site;
+    location.siteName = fields.siteName;
+    location.description = normalizeDescription(fields.description);
+    location.startDate = fields.startDate!;
+    location.startTime = fields.startTime;
+    location.stopDate = fields.stopDate;
+    location.stopTime = fields.stopTime;
+    location.latitude = fields.latitude;
+    location.longitude = fields.longitude;
+    location.altitude = fields.altitude;
+    await this.locationRepo.save(location);
+    res.send(toLocationResponse((await this.findLocation(id, instrumentInfo.uuid))!));
+  };
+
+  deleteLocation: RequestHandler = async (req, res, next) => {
+    const instrumentInfo = await this.instrumentInfoRepo.findOneBy({ uuid: req.params.uuid as string });
+    if (!instrumentInfo) {
+      return next({ status: 404, errors: ["No instrument PID match this id"] });
+    }
+    const id = parseLocationId(req.params.id as string);
+    if (id === null) {
+      return next({ status: 400, errors: ["Invalid location id"] });
+    }
+    const result = await this.locationRepo
+      .createQueryBuilder()
+      .delete()
+      .where("id = :id", { id })
+      .andWhere('"instrumentInfoUuid" = :uuid', { uuid: instrumentInfo.uuid })
+      .execute();
+    if (!result.affected) {
+      return next({ status: 404, errors: ["Location not found"] });
+    }
+    res.sendStatus(204);
+  };
+
+  private async findLocation(id: number, instrumentInfoUuid: string): Promise<InstrumentLocation | null> {
+    return this.locationRepo
+      .createQueryBuilder("location")
+      .leftJoinAndSelect("location.site", "site")
+      .where("location.id = :id", { id })
+      .andWhere('location."instrumentInfoUuid" = :uuid', { uuid: instrumentInfoUuid })
+      .getOne();
+  }
+
+  private async resolveLocationSite(siteId: string | null): Promise<Site | null> {
+    if (!siteId) return null;
+    return this.siteRepo.findOneBy({ id: siteId });
+  }
 }

@@ -38,6 +38,7 @@ export async function cleanRepos(dataSource: DataSource) {
   await dataSource.query('TRUNCATE TABLE "model_upload" RESTART IDENTITY CASCADE');
   await dataSource.query('TRUNCATE TABLE "instrument_upload" RESTART IDENTITY CASCADE');
   await dataSource.query('TRUNCATE TABLE "instrument_contact" RESTART IDENTITY CASCADE');
+  await dataSource.query('TRUNCATE TABLE "instrument_location" RESTART IDENTITY CASCADE');
   await dataSource.query('TRUNCATE TABLE "calibration" RESTART IDENTITY CASCADE');
   await dataSource.query('TRUNCATE TABLE "site_contact" RESTART IDENTITY CASCADE');
   await dataSource.query('TRUNCATE TABLE "product_variable" RESTART IDENTITY CASCADE');

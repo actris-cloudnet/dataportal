@@ -30,7 +30,7 @@
       </template>
     </dl>
     <template v-if="instrumentInfo.locations.length > 0">
-      <h2>Locations</h2>
+      <h2>Sites</h2>
       <table class="locations">
         <tbody>
           <tr v-for="location in instrumentInfo.locations" :key="location.siteId">
@@ -41,6 +41,38 @@
               <router-link :to="{ name: 'Site', params: { siteId: location.siteId } }">
                 {{ location.humanReadableName }}
               </router-link>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </template>
+    <template v-if="locations.length > 0">
+      <h2>Coordinates</h2>
+      <table class="locations">
+        <tbody>
+          <tr v-for="loc in locations" :key="loc.id">
+            <td>{{ formatDateTime(loc.startDate, loc.startTime) }}</td>
+            <td>–</td>
+            <td>{{ formatDateTime(loc.stopDate, loc.stopTime) }}</td>
+            <td>
+              <router-link v-if="loc.site" :to="{ name: 'Site', params: { siteId: loc.site.id } }">
+                {{ loc.site.humanReadableName }}
+              </router-link>
+              <span v-else>
+                {{ loc.siteName }}
+              </span>
+            </td>
+            <td>
+              {{ loc.description }}
+            </td>
+            <td>
+              {{ loc.latitude != null ? formatLatitude(loc.latitude) : "-" }}
+            </td>
+            <td>
+              {{ loc.longitude != null ? formatLongitude(loc.longitude) : "-" }}
+            </td>
+            <td>
+              {{ loc.altitude != null ? `${loc.altitude} m a.s.l.` : "-" }}
             </td>
           </tr>
         </tbody>
@@ -125,7 +157,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 
 import type { InstrumentInfo } from "@shared/entity/Instrument";
-import { compareValues, dateToString } from "@/lib";
+import { backendUrl, compareValues, dateToString, formatLatitude, formatLongitude } from "@/lib";
 import { parseDataStatus, parseUploadStatus, type DataStatus, type UploadStatus } from "@/lib/DataStatusParser";
 import InstrumentVisualization from "@/components/InstrumentVisualization.vue";
 import UploadVisualization from "@/components/UploadVisualization.vue";
@@ -135,6 +167,8 @@ import ProductAvailabilityVisualizationSingle from "../ProductAvailabilityVisual
 import CopyableText from "@/components/landing/CopyableText.vue";
 import { getProductIcon } from "@/lib";
 import type { Site } from "@shared/entity/Site";
+import type { InstrumentLocation } from "@shared/entity/InstrumentLocation";
+import axios from "axios";
 
 export interface Props {
   instrumentInfo: InstrumentInfo;
@@ -167,6 +201,7 @@ const siteOptions = computed(() =>
   ),
 );
 const selectedSiteId = ref<string | null>(null);
+const locations = ref<InstrumentLocation[]>([]);
 
 const selectedProductId = ref<string | null>(null);
 const selectedProductName = computed(() => {
@@ -219,8 +254,21 @@ async function loadStatus() {
   }
 }
 
+async function loadLocations() {
+  const res = await axios.get<InstrumentLocation[]>(
+    `${backendUrl}instrument-pids/${props.instrumentInfo.uuid}/locations`,
+  );
+  locations.value = res.data;
+}
+
+function formatDateTime(date: string | null, time: string | null) {
+  if (!date) return "now";
+  return time ? `${date} ${time.slice(0, 5)}` : date;
+}
+
 onMounted(loadStatus);
 watch(selectedSiteId, loadStatus);
+onMounted(loadLocations);
 </script>
 
 <style scoped lang="scss">
@@ -273,6 +321,15 @@ dt {
 
   td:nth-child(3) {
     padding-right: 1rem;
+  }
+
+  td:nth-child(5),
+  td:nth-child(6),
+  td:nth-child(7),
+  td:nth-child(8) {
+    color: #555;
+    font-size: 90%;
+    padding-left: 1rem;
   }
 }
 
