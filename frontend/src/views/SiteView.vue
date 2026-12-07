@@ -9,7 +9,13 @@
         >
           ACTRIS
         </BaseTag>
-        <BaseTag v-if="response.type.includes('arm')" type="arm">ARM</BaseTag>
+        <BaseTag
+          v-if="response.type.includes('arm')"
+          type="arm"
+          title="Cloudnet data for Atmospheric Radiation Measurement (ARM) User Facility."
+        >
+          ARM
+        </BaseTag>
         <BaseTag
           v-if="response.type.includes('cloudnet')"
           type="cloudnet"
@@ -24,9 +30,34 @@
         >
           POLARIN
         </BaseTag>
-        <BaseTag v-if="response.type.includes('ri-urbans')" type="ri-urbans">RI-URBANS</BaseTag>
-        <BaseTag v-if="response.type.includes('campaign')" type="experimental">Campaign</BaseTag>
-        <BaseTag v-if="response.type.includes('model')" type="volatile">Model</BaseTag>
+        <BaseTag
+          v-if="response.type.includes('ri-urbans')"
+          type="ri-urbans"
+          title="This station has provided data within the framework of RI-URBANS project."
+        >
+          RI-URBANS
+        </BaseTag>
+        <BaseTag
+          v-if="response.type.includes('campaign')"
+          type="experimental"
+          title="Short-term measurement campaign with full Cloudnet instrumentation."
+        >
+          Campaign
+        </BaseTag>
+        <BaseTag
+          v-else-if="response.type.includes('other')"
+          type="legacy"
+          title="Long-term site with some cloud remote sensing instrumentation."
+        >
+          Associate
+        </BaseTag>
+        <BaseTag
+          v-if="response.type.includes('model')"
+          type="volatile"
+          title="This site only has data from numerical weather prediction (NWP) models."
+        >
+          Model
+        </BaseTag>
         <BaseTag
           v-if="response.type.includes('fmi-radar')"
           type="fmi"
