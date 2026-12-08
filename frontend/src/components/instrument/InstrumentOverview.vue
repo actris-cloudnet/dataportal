@@ -33,7 +33,7 @@
       <h2>Sites</h2>
       <table class="locations">
         <tbody>
-          <tr v-for="location in instrumentInfo.locations" :key="location.siteId">
+          <tr v-for="location in instrumentInfo.locations" :key="`${location.siteId}:${location.startDate}`">
             <td>{{ location.startDate }}</td>
             <td>–</td>
             <td>{{ location.endDate >= yesterdayString ? "now" : location.endDate }}</td>
