@@ -26,6 +26,7 @@ PERMISSIONS = [
     "canManageNews",
     "canManageNominalInstruments",
     "canManageSiteDescriptions",
+    "canManageInstrumentLocations",
 ]
 LOG_PERMISSIONS = ["canReadLogs", "canWriteLogs"]
 
