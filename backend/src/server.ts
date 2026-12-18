@@ -42,6 +42,7 @@ import env from "./lib/env";
 import { MetricsService } from "./lib/metrics";
 import { TaskStatus } from "./entity/Task";
 import { NewsRoutes } from "./routes/news";
+import { StatisticsDvasRoutes } from "./routes/statisticsDvas";
 
 async function createServer(): Promise<void> {
   const port = 3000;
@@ -117,6 +118,7 @@ async function createServer(): Promise<void> {
   const queueRoutes = new QueueRoutes(AppDataSource, queueService);
   const productAvailabilityRoutes = new ProductAvailabilityRoutes(AppDataSource);
   const statsRoutes = new StatisticsRoutes(AppDataSource);
+  const statsDvasRoutes = new StatisticsDvasRoutes(AppDataSource);
   const newsRoutes = new NewsRoutes(AppDataSource, authenticator);
 
   const errorHandler: ErrorRequestHandler = (err: RequestError, req, res, next) => {
@@ -593,6 +595,19 @@ async function createServer(): Promise<void> {
     authorizator.verifyPermission(PermissionType.canGetStats),
     statsRoutes.getStatistics,
   );
+  app.get(
+    "/api/download/stats",
+    passport.authenticate(["basic", "cookie"], { session: false }),
+    authorizator.verifyPermission(PermissionType.canGetStats),
+    statsDvasRoutes.downloadStats,
+  );
+  app.get(
+    "/api/provision/stats",
+    passport.authenticate(["basic", "cookie"], { session: false }),
+    authorizator.verifyPermission(PermissionType.canGetStats),
+    statsDvasRoutes.provisionStats,
+  );
+
   app.delete(
     "/api/files/:uuid",
     middleware.validateUuidParam,

@@ -39,6 +39,7 @@
     "type": ["cloudnet"],
     "labellingStatus": "planned",
     "gaw": "SMR",
+    "actrisId": 1338,
     "country": "Finland",
     "countryCode": "FI",
     "countrySubdivisionCode": null,

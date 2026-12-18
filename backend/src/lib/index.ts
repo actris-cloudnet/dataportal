@@ -228,11 +228,12 @@ export async function findSourceInstrumentIds(dataSource: DataSource, productId:
   return result.map((row: any) => row.instrumentId);
 }
 
-export const toArray = <T>(obj: T | T[] | undefined): T[] | null => {
+export function toArray<T>(obj: T | T[]): T[];
+export function toArray<T>(obj: T | T[] | undefined): T[] | null {
   if (!obj) return null;
-  else if (!Array.isArray(obj)) return [obj];
+  if (!Array.isArray(obj)) return [obj];
   return obj;
-};
+}
 
 export const hideTestDataFromNormalUsers = (dbQuery: any, req: Request) =>
   req.query.developer !== undefined ? dbQuery : dbQuery.andWhere("not :type = ANY(site.type)", { type: SiteType.TEST });

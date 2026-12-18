@@ -53,7 +53,7 @@ exports[`GET /api/collection/:uuid returns a valid collection 1`] = `
       "wigosName": null,
     },
     {
-      "actrisId": null,
+      "actrisId": 1338,
       "actrisName": null,
       "altitude": 174,
       "country": "Finland",
